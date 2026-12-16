@@ -71,6 +71,7 @@ h1 small{font-size:18px;font-weight:600;letter-spacing:.2em;margin-left:10px;col
 .alt:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
 .note{font-size:15px;color:var(--muted);margin-top:14px}
 .sub2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;font-size:15px;color:var(--muted)}
+#range{font:inherit;padding:6px 10px;border:1px solid var(--ink);border-radius:2px;background:var(--sheet);color:var(--ink)}
 .sub2 button,.dhead button{border:1px solid var(--ink);border-radius:2px;padding:8px 18px;background:var(--sheet);font-size:16px}
 svg .c{fill:none;stroke:var(--line);stroke-width:.6;stroke-dasharray:1.5 1.5}
 svg .c.on{fill:var(--stone);stroke:var(--ink);stroke-width:.7;stroke-dasharray:none}
@@ -81,7 +82,8 @@ svg .c.g.on{fill:var(--win)}
   <p>流れてくる用語をローマ字で打つと、1打ごとに石が1個積まれます。時間内に目標の数を積めば竣工です。</p>
   <div class="courses" id="courses"></div>
   <div class="sub2"><button id="openDict" type="button">用語辞典を開く</button><span id="dictStat"></span></div>
-  <div class="note">キーボード専用。コースは <kbd style="font-family:var(--mono)">1</kbd> <kbd style="font-family:var(--mono)">2</kbd> <kbd style="font-family:var(--mono)">3</kbd> でも選べます。途中でやめるときは Esc。　<a class="alt" href="../">3D版はこちら</a></div>
+  <div class="sub2"><label for="range">「解説から打つ」の出題範囲</label><select id="range"></select></div>
+  <div class="note">キーボード専用。コースは <kbd style="font-family:var(--mono)">1</kbd> <kbd style="font-family:var(--mono)">2</kbd> <kbd style="font-family:var(--mono)">3</kbd> <kbd style="font-family:var(--mono)">4</kbd> でも選べます。途中でやめるときは Esc。　<a class="alt" href="../">3D版はこちら</a></div>
 </main>
 
 <style>
@@ -111,6 +113,10 @@ svg .c.g.on{fill:var(--win)}
 #roma .d{color:var(--line)}
 #roma .n{border-bottom:3px solid var(--glass)}
 #hint{font-size:15px;color:var(--muted);min-height:1.6em}
+.card.q #term{font-family:var(--body);font-weight:700;font-size:clamp(18px,2.3vw,24px);line-height:1.6;text-wrap:pretty}
+.card.q #kana{font-size:20px;letter-spacing:.12em;color:var(--ink)}
+#kana .mk{color:var(--line)}
+#kana .hk{color:var(--glass)}
 </style>
 <main id="play" hidden>
   <div class="hud">
@@ -1018,6 +1024,18 @@ got:`..#.............#..
 #ooo###ooooo###ooo#
 #ooo###ooooo###ooo#
 #ooo###ooooo###ooo#`,
+def:`.......#######.......
+.....###########.....
+....#############....
+...###############...
+...###############...
+........#####........
+.....###########.....
+..#################..
+..#o#o#o#o#o#o#o#o#..
+..#o#o#o#o#o#o#o#o#..
+..#o#o#o#o#o#o#o#o#..
+..#################..`,
 sev:`....#....................
 ....#....................
 ...###...................
@@ -1038,7 +1056,15 @@ sev:`....#....................
 const COURSES=[
  {id:"rom",tag:"お手軽",name:"ロマネスクの小聖堂",sec:60,target:150,pool:A,desc:"短い用語",bgm:"bgm-rom2.mp3"},
  {id:"got",tag:"おすすめ",name:"ゴシックの大聖堂",sec:90,target:320,pool:B,desc:"ふつうの長さ",bgm:"bgm-got2.mp3"},
- {id:"sev",tag:"高級",name:"セビーリャ大聖堂とヒラルダの塔",sec:120,target:520,pool:C,desc:"長い建物名と人名",bgm:"bgm-sev.mp3"}];
+ {id:"sev",tag:"高級",name:"セビーリャ大聖堂とヒラルダの塔",sec:120,target:520,pool:C,desc:"長い建物名と人名",bgm:"bgm-sev.mp3"},
+ {id:"def",def:true,tag:"腕試し",name:"パンテオン（解説から打つ）",sec:120,target:120,pool:[],desc:"解説を読んで語を思い出す",bgm:"bgm-rom2.mp3"}];
+// 解説から打つ：出題範囲
+const SEC_ORDER=[...new Set(WORDS.map(w=>w.sec))].filter(x=>x!=="ならべ打ち");
+const TAUGHT=SEC_ORDER.slice(0,SEC_ORDER.indexOf("ロマネスク")+1);
+const DEF_SKIP=new Set(["カリクラテス","アプス"]);
+let range="all"; try{ range=localStorage.getItem("nishida-range")||"all"; }catch(e){}
+function defPool(){ return WORDS.filter(w=>w.d&&w.sec!=="ならべ打ち"&&!DEF_SKIP.has(w.t)&&(range==="all"||(range==="taught"?TAUGHT.includes(w.sec):w.sec===range))); }
+const poolOf=c=>c.def?defPool():c.pool;
 const $=id=>document.getElementById(id);
 const NS="http://www.w3.org/2000/svg";
 function build(svg,map){
@@ -1097,7 +1123,7 @@ function renderMenu(){
     const svg=document.createElementNS(NS,"svg"); raise(svg,build(svg,MAPS[c.id]));
     const bs=best(c.id);
     b.appendChild(svg);
-    b.insertAdjacentHTML("beforeend",`<div class="tag">${c.tag}　<kbd>${i+1}</kbd></div><div class="name">${c.name}</div><div class="meta">${c.sec}秒・目標 ${c.target}石・${c.desc}（${c.pool.length}語）${bs?`<br>自己ベスト ${bs}石`:""}</div>`);
+    b.insertAdjacentHTML("beforeend",`<div class="tag">${c.tag}　<kbd>${i+1}</kbd></div><div class="name">${c.name}</div><div class="meta">${c.sec}秒・目標 ${c.target}石・${c.desc}（${poolOf(c).length}語）${bs?`<br>自己ベスト ${bs}石`:""}</div>`);
     b.onclick=()=>start(c); box.appendChild(b);
   });
 }
@@ -1136,22 +1162,40 @@ let g=null, raf=0;
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function start(c){
   cancelAnimationFrame(raf);
-  g={c,order:shuffle(c.pool),idx:-1,stones:0,miss:0,gauge:0,left:c.sec,spent:0,on:false,last:0,log:[],cells:0};
+  g={c,pool:poolOf(c),solo:0,order:[],idx:-1,stones:0,miss:0,gauge:0,left:c.sec,spent:0,on:false,last:0,log:[],cells:0};
   g.cells=build($("facade"),MAPS[c.id]);
-  $("target").textContent=c.target; $("cap").textContent=c.name; $("hint").textContent="最初の1打で時計が動きます";
+  g.order=shuffle(g.pool); $("card").classList.toggle("q",!!c.def);
+  $("target").textContent=c.target; $("cap").textContent=c.name; $("hint").textContent=c.def?"解説を読んで、語をローマ字で打つ。Spaceで答えを見る。6秒止まるとヒントが1字出る":"最初の1打で時計が動きます";
   nextWord(); hud(); show("play"); playBgm(c.bgm);
 }
 function nextWord(){
-  g.idx++; if(g.idx>=g.order.length){g.order=shuffle(g.c.pool);g.idx=0}
+  g.idx++; if(g.idx>=g.order.length){g.order=shuffle(g.pool);g.idx=0}
   const w=g.order[g.idx]; g.w=w; g.st={ch:chunksOf(w.k),ci:0,buf:"",typed:""};
-  $("gloss").textContent=w.g; $("term").textContent=w.t; $("kana").textContent=w.k; roma();
+  g.hintN=0; g.revealed=false; g.usedHint=false; g.idle=0;
+  if(g.c.def){ $("gloss").textContent=w.sec+"・"+w.k.length+"文字"; $("term").textContent=w.d.split(w.t).join("〔この語〕"); }
+  else { $("gloss").textContent=w.g; $("term").textContent=w.t; $("kana").textContent=w.k; }
+  roma();
 }
 function roma(){
+  if(g.c.def) return romaDef();
   const r=restOf(g.st), el=$("roma"); el.textContent="";
   const d=document.createElement("span"); d.className="d"; d.textContent=g.st.typed;
   const n=document.createElement("span"); n.className="n"; n.textContent=r[0]||"";
   el.append(d,n,document.createTextNode(r.slice(1)));
 }
+function romaDef(){
+  const st=g.st, n=st.ch.length, upto=g.revealed?n:Math.max(st.ci,g.hintN);
+  const kana=$("kana"); kana.textContent="";
+  st.ch.forEach((c,i)=>{ const sp=document.createElement("span"); if(i<st.ci){sp.textContent=c.k} else if(i<upto){sp.textContent=c.k; sp.className="hk"} else {sp.textContent="○".repeat(c.k.length); sp.className="mk"} kana.appendChild(sp); });
+  let rest=""; for(let i=st.ci;i<upto;i++){ const c=st.ch[i]; rest+= i===st.ci&&st.buf ? c.o.find(o=>o.startsWith(st.buf)).slice(st.buf.length) : c.o[0]; }
+  const el=$("roma"); el.textContent="";
+  const d=document.createElement("span"); d.className="d"; d.textContent=st.typed;
+  const m=document.createElement("span"); m.className="n"; m.textContent=rest[0]||(st.typed?"":"？");
+  el.append(d,m,document.createTextNode(rest.slice(1)));
+}
+function hintTick(dt){ g.idle+=dt; const n=g.st.ch.length;
+  if(g.idle>6&&!g.revealed&&Math.max(g.st.ci,g.hintN)<n){ g.hintN=Math.max(g.st.ci,g.hintN)+1; g.idle=0; g.usedHint=true; romaDef(); } }
+function reveal(){ if(!g.c.def||g.revealed) return; g.revealed=true; g.usedHint=true; romaDef(); }
 function hud(){
   $("time").textContent=Math.max(0,g.left).toFixed(1); $("time").classList.toggle("low",g.left<10);
   $("stones").textContent=g.stones;
@@ -1162,18 +1206,19 @@ function tick(ts){
   if(!g||!g.on) return;
   const dt=(ts-g.last)/1000; g.last=ts; g.left-=dt; g.spent+=dt;
   if(g.left<=0){ g.left=0; hud(); return finish(); }
+  if(g.c.def) hintTick(dt);
   $("time").textContent=g.left.toFixed(1); $("time").classList.toggle("low",g.left<10);
   raf=requestAnimationFrame(tick);
 }
 function type(key){
   if(!g.on){ g.on=true; g.last=performance.now(); raf=requestAnimationFrame(tick); $("hint").textContent=""; }
   if(feed(g.st,key)){
-    g.stones++; const before=g.gauge; g.gauge++;
+    g.idle=0; g.stones++; const before=g.gauge; g.gauge++;
     let add=0; for(const [at,s] of [[25,1],[50,1],[75,2],[100,3]]) if(before<at&&g.gauge>=at) add=s;
     if(add){ g.left+=add; $("hint").textContent=`連続正打 +${add}秒`; tone(990,.15,"sine",.1); }
     if(g.gauge>=100) g.gauge=0;
     tone(170+Math.random()*50,.05,"triangle",.16);
-    if(g.st.ci>=g.st.ch.length){ g.log.push(g.w); mark(g.w); tone(660,.1,"sine",.1); tone(880,.14,"sine",.1,.08); nextWord(); }
+    if(g.st.ci>=g.st.ch.length){ const done=g.w, solo=!g.usedHint; g.log.push(done); mark(done); if(solo) g.solo++; tone(660,.1,"sine",.1); tone(880,.14,"sine",.1,.08); nextWord(); if(g.c.def) $("hint").textContent=`正解：${done.t}`+(solo?"（自力）":""); }
     else roma();
   }else{
     g.miss++; g.gauge=0; tone(95,.12,"sawtooth",.07);
@@ -1188,6 +1233,7 @@ function finish(){
   $("verdict").textContent=diff>=0?`${c.name}、竣工。`:`${c.name}は未完成。`;
   $("why").textContent=diff>=0?`石が ${diff} 個余りました。`:`あと ${-diff} 個で完成でした。`;
   const pb=best(c.id); if(g.stones>pb){ setBest(c.id,g.stones); if(pb) $("why").textContent+=` 自己ベスト更新（前回 ${pb}石）。`; }
+  if(c.def) $("why").textContent+=` 自力で打てた語は ${g.solo} / ${g.log.length}。`;
   $("rStones").textContent=g.stones; $("rKps").textContent=kps.toFixed(2); $("rMiss").textContent=g.miss;
   $("rAcc").textContent=tot?(g.stones/tot*100).toFixed(1)+"%":"—"; $("rWords").textContent=g.log.length;
   { const rk=rankOf(kps); $("rRank").textContent=rk.name;
@@ -1204,14 +1250,18 @@ $("quit").onclick=toMenu; $("redo").onclick=()=>{ $("redo").blur(); start(g.c); 
 document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing) return;
   if(e.key==="Escape"){ if($("menu").hidden) toMenu(); return; }
-  if(!$("dict").hidden||(e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=="range")) return;
-  if(!$("menu").hidden){ const i="123".indexOf(e.key); if(i>=0&&e.key.length===1){e.preventDefault();start(COURSES[i])} return; }
+  if(!$("dict").hidden||(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&e.target.type!=="range")) return;
+  if(!$("menu").hidden){ const i="1234".indexOf(e.key); if(i>=0&&e.key.length===1){e.preventDefault();start(COURSES[i])} return; }
   if(!$("result").hidden){ if(e.key==="Enter"){e.preventDefault();start(g.c)} return; }
   if(e.key.length!==1) return;
   const k=e.key.toLowerCase();
   if(/^[a-z-]$/.test(k)){ e.preventDefault(); type(k); }
-  else if(k===" ") e.preventDefault();
+  else if(k===" "){ e.preventDefault(); reveal(); }
 });
+{ const sel=$("range"); const opt=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o)};
+  opt("all","全範囲"); opt("taught","古代オリエント〜ロマネスク（第1〜9回）"); SEC_ORDER.forEach(x=>opt(x,x));
+  if(![...sel.options].some(o=>o.value===range)) range="all"; sel.value=range;
+  sel.onchange=()=>{ range=sel.value; try{localStorage.setItem("nishida-range",range)}catch(e){} renderMenu(); sel.blur(); }; }
 renderMenu();
 </script>
 </body>
