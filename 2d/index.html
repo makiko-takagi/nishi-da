@@ -195,7 +195,7 @@ svg .c.g.on{fill:var(--win)}
   </div>
 </main>
 
-<footer class="credit">音楽：甘茶の音楽工房（クリスマスのオルガン／シンプルスタイル／セビーリャの砦）</footer>
+<footer class="credit">音楽：甘茶の音楽工房（クリスマスのオルガン／シンプルスタイル／セビーリャの砦／ネオンパープル）</footer>
 
 </div>
 <script>
@@ -1057,7 +1057,7 @@ const COURSES=[
  {id:"rom",tag:"お手軽",name:"ロマネスクの小聖堂",sec:60,target:150,pool:A,desc:"短い用語",bgm:"bgm-rom2.mp3"},
  {id:"got",tag:"おすすめ",name:"ゴシックの大聖堂",sec:90,target:320,pool:B,desc:"ふつうの長さ",bgm:"bgm-got2.mp3"},
  {id:"sev",tag:"高級",name:"セビーリャ大聖堂とヒラルダの塔",sec:120,target:520,pool:C,desc:"長い建物名と人名",bgm:"bgm-sev.mp3"},
- {id:"def",def:true,tag:"腕試し",name:"パンテオン（解説から打つ）",sec:120,target:120,pool:[],desc:"解説を読んで語を思い出す",bgm:"bgm-rom2.mp3"}];
+ {id:"def",def:true,tag:"腕試し",name:"パンテオン（解説から打つ）",sec:120,target:120,pool:[],desc:"解説を読んで語を思い出す",bgm:"bgm-def.mp3"}];
 // 解説から打つ：出題範囲
 const SEC_ORDER=[...new Set(WORDS.map(w=>w.sec))].filter(x=>x!=="ならべ打ち");
 const TAUGHT=SEC_ORDER.slice(0,SEC_ORDER.indexOf("ロマネスク")+1);
@@ -1165,7 +1165,7 @@ function start(c){
   g={c,pool:poolOf(c),solo:0,order:[],idx:-1,stones:0,miss:0,gauge:0,left:c.sec,spent:0,on:false,last:0,log:[],cells:0};
   g.cells=build($("facade"),MAPS[c.id]);
   g.order=shuffle(g.pool); $("card").classList.toggle("q",!!c.def);
-  $("target").textContent=c.target; $("cap").textContent=c.name; $("hint").textContent=c.def?"解説を読んで、語をローマ字で打つ。Spaceで答えを見る。6秒止まるとヒントが1字出る":"最初の1打で時計が動きます";
+  $("target").textContent=c.target; $("cap").textContent=c.name; $("hint").textContent=c.def?"解説を読んで、語をローマ字で打つ。Spaceで答えを見る（残り時間 −5秒）。6秒止まるとヒントが1字出る":"最初の1打で時計が動きます";
   nextWord(); hud(); show("play"); playBgm(c.bgm);
 }
 function nextWord(){
@@ -1195,7 +1195,8 @@ function romaDef(){
 }
 function hintTick(dt){ g.idle+=dt; const n=g.st.ch.length;
   if(g.idle>6&&!g.revealed&&Math.max(g.st.ci,g.hintN)<n){ g.hintN=Math.max(g.st.ci,g.hintN)+1; g.idle=0; g.usedHint=true; romaDef(); } }
-function reveal(){ if(!g.c.def||g.revealed) return; g.revealed=true; g.usedHint=true; romaDef(); }
+function reveal(){ if(!g.c.def||g.revealed) return; g.revealed=true; g.usedHint=true; romaDef();
+  g.left=Math.max(.1,g.left-5); $("hint").textContent="答えを見た：残り時間 −5秒"; tone(140,.18,"sawtooth",.07); hud(); }
 function hud(){
   $("time").textContent=Math.max(0,g.left).toFixed(1); $("time").classList.toggle("low",g.left<10);
   $("stones").textContent=g.stones;
